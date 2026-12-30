@@ -197,17 +197,9 @@ def test_telegram(hermes):
     for run in (direct, shared):
         assert "telegram" in run.root["tags"]
         assert run.root["status"] == "ok"
-        for private in (
-            "4915112345678",
-            "4915187654321",
-            "1002233445566",
-            "Mialotte",
-            "Benedetto",
-            "Kitchenparty",
-        ):
-            assert private not in run.text, (
-                f"{private}: {run.text[max(0, run.text.find(private) - 300) :][:600]}"
-            )
+        for private in people:
+            around = run.text[max(0, run.text.find(private) - 300) :][:600]
+            assert private not in run.text, f"{private}: {around}"
     assert direct.root["correlation"]["user_id"] != shared.root["correlation"]["user_id"]
     assert direct.root["attributes"]["hermes.chat_type"] == "dm"
     telegram.close()

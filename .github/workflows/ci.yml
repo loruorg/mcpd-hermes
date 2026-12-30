@@ -44,8 +44,6 @@ jobs:
         image: ghcr.io/loruorg/mcpd
         ports:
           - 4317
-    env:
-      MCPD_TEST_ENDPOINT: http://127.0.0.1:${{ job.services.mcpd.ports['4317'] }}
     steps:
       - uses: actions/checkout@v6
         with:
@@ -62,4 +60,6 @@ jobs:
           hermes plugins manifest . --check
           hermes plugins validate . --require-sdk --install-deps
       - run: uv venv && uv pip install -r test/requirements.txt
-      - run: uv run --no-project pytest -c test/pytest.ini test/e2e -x -v --durations=0
+      - run: uv run --no-project pytest -c test/pytest.ini test/e2e -v --durations=0
+        env:
+          MCPD_TEST_ENDPOINT: http://127.0.0.1:${{ job.services.mcpd.ports['4317'] }}
