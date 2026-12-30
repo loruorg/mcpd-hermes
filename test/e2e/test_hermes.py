@@ -50,7 +50,9 @@ def test_failures(hermes):
     assert refused.root["status"] == "error"
     assert "the stub refused this" in refused.root["error"]["message"]
     assert flaky.root["status"] == "ok"
-    assert [span["status"] for span in sorted(flaky.named("model_call"), key=end)] == ["error", "ok"]
+    *failed, answered = [span["status"] for span in sorted(flaky.named("model_call"), key=end)]
+    assert answered == "ok"
+    assert set(failed) == {"error"}
 
 
 def test_sub_agents(hermes):

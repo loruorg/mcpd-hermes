@@ -4,6 +4,7 @@ import json
 import re
 import threading
 import time
+from collections import Counter
 from email.parser import BytesParser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qsl
@@ -69,7 +70,7 @@ class Model(Stub):
 
     def __init__(self):
         self.seen = []
-        self.refused = set()
+        self.refused = Counter()
         super().__init__()
 
     def answer(self, request, body):
@@ -162,8 +163,8 @@ class Model(Stub):
             return "one two three four five six seven eight nine ten " * 6, [], 0.5, None
         if case("refused"):
             return "", [], 0, 400
-        if case("flaky") and question not in self.refused:
-            self.refused.add(question)
+        if case("flaky") and self.refused[question] < 3:  # the first repeats are below Hermes' hooks
+            self.refused[question] += 1
             return "", [], 0, 503
         return "Hello from the stub.", [], 0.01, None
 
