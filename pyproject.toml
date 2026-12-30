@@ -1,6 +1,7 @@
 [tool.ruff]
 line-length = 110
 target-version = "py311"
+extend-exclude = [".hermes", ".pkg"]
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "UP", "B", "SIM", "RUF", "ANN", "S", "PT", "PLE"]
