@@ -53,10 +53,12 @@ class Refusing(Stub):
 
     def __init__(self):
         self.requests = 0
+        self.keys = set()
         super().__init__()
 
     def answer(self, request, body):
         self.requests += 1
+        self.keys.add(request.headers.get("authorization"))
         request.reply({"error": "unauthorized", "message": "no such key"}, 401)
 
 

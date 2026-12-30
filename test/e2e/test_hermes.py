@@ -135,7 +135,9 @@ def test_a_dead_mcpd(hermes):
 
 def test_a_wrong_key(hermes):
     mcpd = Refusing()
-    agent = hermes(env={"MCPD_ENDPOINT": mcpd.url, "MCPD_API_KEY": "wrong-key-of-the-test"})
+    agent = hermes(env={"MCPD_ENDPOINT": mcpd.url})
+    with (agent.home / ".env").open("a") as file:
+        file.write("\nMCPD_API_KEY=wrong-key-of-the-test\n")
     assert "Hello from the stub." in agent.cli("-z", "case:plain")
     assert until(lambda: mcpd.requests and agent.lines()[0], 20)
     agent.cli("-z", "case:plain")
@@ -143,6 +145,7 @@ def test_a_wrong_key(hermes):
     different, written = agent.lines()
     assert len(different) == 1, written
     assert "Set MCPD_API_KEY to an ingest key" in different[0]
+    assert mcpd.keys == {"Bearer wrong-key-of-the-test"}
     assert "wrong-key-of-the-test" not in agent.log()
     mcpd.close()
 
@@ -154,6 +157,7 @@ def test_the_settings_of_the_plugin(hermes):
     agent.cli("config", "set", "plugins.entries.mcpd.settings.endpoint", MCPD)
     agent.cli("config", "set", "plugins.entries.mcpd.settings.project", agent.project)
     agent.cli("config", "set", "plugins.entries.mcpd.settings.content", "false")
+    assert "Ingest key" in agent.run("plugins", "config", "mcpd").stdout
     answer = agent.cli("mcpd", "check")
     assert f"project {agent.project}, without prompts" in answer
     agent.cli("-z", "case:plain private words")
