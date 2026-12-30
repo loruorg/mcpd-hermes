@@ -104,6 +104,8 @@ class Recorder:
         self._lineage = lineage
         self._turns: OrderedDict[str, Turn] = OrderedDict()
         self._links: OrderedDict[str, Link] = OrderedDict()
+        self._over: OrderedDict[str, None] = OrderedDict()
+        """Turns that ended. An event that comes late must not open one again."""
         self._children: OrderedDict[str, tuple[Link, ChildRequested]] = OrderedDict()
         """By the session of the child."""
         self._threads: OrderedDict[str, str] = OrderedDict()
@@ -118,7 +120,7 @@ class Recorder:
         if not turn_id:
             return None
         known = self._turns.get(turn_id)
-        if known or turn_id in self._links:
+        if known or turn_id in self._over:
             return known
         session = event.session_id or ""
         parent, child = self._children.get(session, (None, None))
@@ -190,8 +192,11 @@ class Recorder:
 
     def ended(self, event: TurnEnded, scene: Scene) -> None:
         turn_id = event.turn_id or self._open_turn(event.session_id)
-        turn = self._turns.get(turn_id or "")
-        if turn is None or turn_id is None:
+        if turn_id is None:
+            return
+        turn = self._turns.get(turn_id)
+        if turn is None:  # stopped before its first request
+            _keep(self._over, turn_id, None, MAX_LINKS)
             return
         if event.conversation_id and "thread_id" in turn.span["correlation"] and turn.span["is_root"]:
             turn.span["correlation"]["thread_id"] = event.conversation_id
@@ -216,6 +221,7 @@ class Recorder:
 
     def _close(self, turn_id: str, at: float, status: str) -> None:
         turn = self._turns.pop(turn_id)
+        _keep(self._over, turn_id, None, MAX_LINKS)
         for span in [*turn.models.values(), *turn.tools.values()]:
             self._finish(span, at, "cancelled" if status == "cancelled" else "unset")
         self._finish(turn.span, at, status)

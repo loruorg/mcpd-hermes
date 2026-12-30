@@ -88,11 +88,12 @@ def test_a_conversation_and_two_at_once(hermes):
     assert runs[2].named("model_call")[0]["input"][1]["content"] == "case:parallel"
 
 
-def test_a_stopped_turn(hermes):
+def test_a_stopped_turn(hermes, model):
     agent = hermes()
     agent.start()
     run_id = agent.api("runs", {"input": "case:slow count", "session_id": "slow"})["run_id"]
-    time.sleep(4)
+    assert until(lambda: any("case:slow count" in json.dumps(one["messages"]) for one in model.seen))
+    time.sleep(2)
     agent.api(f"runs/{run_id}/stop", {})
     assert agent.finish(run_id)["status"] in ("cancelled", "interrupted")
     (run,) = agent.runs()

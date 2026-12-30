@@ -141,6 +141,19 @@ def test_an_interrupted_turn(hermes, mcpd, named):
     assert all("end_time" in span for span in mcpd.spans.values())
 
 
+def test_a_late_event_opens_no_turn_again(hermes, mcpd):
+    with hermes() as agent:
+        agent.end(turn="t0", completed=False, interrupted=True)
+        agent.request(turn="t0")
+        late = agent.request(1)
+        agent.end(completed=False, interrupted=True)
+        agent.answer(late)
+        agent.request(2)
+    (root,) = mcpd.named("hermes")
+    assert root["status"] == "cancelled"
+    assert mcpd.one("model_call")["status"] == "cancelled"
+
+
 def test_a_sub_agent_goes_under_the_tool_call_that_asked_for_it(hermes, mcpd):
     with hermes() as agent:
         agent.answer(agent.request())
