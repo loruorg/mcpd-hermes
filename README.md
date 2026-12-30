@@ -4,7 +4,7 @@ This plugin records each turn of [Hermes Agent](https://github.com/NousResearch/
 [mcpd](https://mcpd.sh): what the agent was asked, each model call and tool call it made, the sub-agents it started,
 and what all of it cost.
 
-![A recorded turn in mcpd: two file reads and a sub-agent, each model call and tool call on a time line](https://raw.githubusercontent.com/loruorg/mcpd-hermes/main/store/run.png)
+![A recorded turn in mcpd: a delegate_task call with two sub-agents under it, each with its model calls and a file read, on a time line](https://raw.githubusercontent.com/loruorg/mcpd-hermes/main/store/run.png)
 
 mcpd is open source. It runs on your own machine as one binary, or [hosted](https://mcpd.sh/app).
 
