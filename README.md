@@ -70,6 +70,7 @@ Some limits:
 - A prompt over 256,000 characters loses its oldest messages, and `hermes.messages_left_out` on the call says how many.
   A single text is cut at 64,000 characters.
 - When a request fails and the first repeat works, Hermes can report the two as one call.
+- A turn that you stop before its first model request leaves no trace.
 
 ## Privacy
 
