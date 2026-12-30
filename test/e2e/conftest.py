@@ -2,7 +2,6 @@
 
 import json
 import os
-import shutil
 import signal
 import socket
 import subprocess
@@ -48,6 +47,9 @@ class Run:
     """One trace, read back from mcpd."""
 
     def __init__(self, detail):
+        if folder := os.environ.get("KEEP_RUNS"):
+            Path(folder).mkdir(exist_ok=True)
+            (Path(folder) / f"{detail['trace']['trace_id']}.json").write_text(json.dumps(detail, indent=1))
         self.trace = detail["trace"]
         self.spans = detail["spans"]
         (self.root,) = [span for span in self.spans if span["is_root"]]
@@ -141,7 +143,9 @@ class Hermes:
         assert until(up, 120), self.log()
 
     def stop(self):
-        if self.gateway and self.gateway.poll() is None:
+        if self.gateway is None:
+            self.run("gateway", "stop", "--yes")  # `hermes -z` leaves one in the background
+        elif self.gateway.poll() is None:
             self.gateway.send_signal(signal.SIGTERM)
             try:
                 self.gateway.wait(60)
@@ -200,5 +204,3 @@ def hermes(tmp_path, model, request):
     yield make
     for one in made:
         one.stop()
-        if keep := os.environ.get("KEEP_LOGS"):
-            shutil.copytree(one.home / "logs", Path(keep) / one.project, dirs_exist_ok=True)

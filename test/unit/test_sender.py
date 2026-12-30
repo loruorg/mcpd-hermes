@@ -36,6 +36,18 @@ def test_the_newest_state_wins(mcpd):
     assert len(mcpd.spans) == 2
 
 
+def test_the_end_of_a_turn_is_sent_at_once(mcpd):
+    harness = Harness(mcpd.url)
+    harness.send(span(1))
+    with mcpd.changed:
+        assert mcpd.changed.wait_for(lambda: mcpd.batches == 1, 5)
+    harness.send(span(2))
+    harness.sender.submit(harness.sender.hasten)
+    with mcpd.changed:
+        assert mcpd.changed.wait_for(lambda: mcpd.batches == 2, sender.INTERVAL / 2)
+    harness.sender.close(3)
+
+
 def test_one_line_for_a_dead_mcpd(mcpd, quick):
     mcpd.close()
     harness = Harness(mcpd.url)

@@ -25,6 +25,7 @@ class Stub:
             def reply(self, value, status=200):
                 body = json.dumps(value).encode()
                 self.send_response(status)
+                self.send_header("x-should-retry", "false")  # Hermes tries again, not the client under it
                 self.send_header("content-type", "application/json")
                 self.send_header("content-length", str(len(body)))
                 self.end_headers()

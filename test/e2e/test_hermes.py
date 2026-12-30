@@ -120,12 +120,8 @@ def test_without_content(hermes):
 
 def test_a_dead_mcpd(hermes):
     agent = hermes(env={"MCPD_ENDPOINT": "http://127.0.0.1:9"})
-    started = time.monotonic()
-    assert "Done with 2 results." in agent.cli("-z", "case:parallel")
-    print("took", time.monotonic() - started)
-    agent.start()
-    for _ in range(2):
-        assert agent.finish(agent.api("runs", {"input": "case:plain"})["run_id"])["status"] == "completed"
+    for _ in range(3):
+        assert "Done with 2 results." in agent.cli("-z", "case:parallel")
         time.sleep(3)
     different, written = agent.lines()
     assert len(different) == 1, written
@@ -139,7 +135,9 @@ def test_a_wrong_key(hermes):
     mcpd = Refusing()
     agent = hermes(env={"MCPD_ENDPOINT": mcpd.url, "MCPD_API_KEY": "wrong-key-of-the-test"})
     assert "Hello from the stub." in agent.cli("-z", "case:plain")
-    assert mcpd.requests > 0
+    assert until(lambda: mcpd.requests and agent.lines()[0], 20)
+    agent.cli("-z", "case:plain")
+    time.sleep(3)
     different, written = agent.lines()
     assert len(different) == 1, written
     assert "Set MCPD_API_KEY to an ingest key" in different[0]
@@ -202,6 +200,37 @@ def test_telegram(hermes):
             assert private not in run.text, f"{private}: {around}"
     assert direct.root["correlation"]["user_id"] != shared.root["correlation"]["user_id"]
     assert direct.root["attributes"]["hermes.chat_type"] == "dm"
+    telegram.close()
+
+
+def test_a_shortened_conversation(hermes):
+    """`/compress` can move the chat to a new session. The turns after it stay in the same conversation."""
+    telegram = Telegram()
+    extra = {"base_url": telegram.url, "base_file_url": telegram.url}
+    agent = hermes(
+        config={"platforms": {"telegram": {"enabled": True, "extra": extra}}},
+        env={"TELEGRAM_BOT_TOKEN": "123456789:" + "stub" * 9, "TELEGRAM_ALLOWED_USERS": "4915112345678"},
+    )
+    agent.start()
+    mia = {"id": 4915112345678, "is_bot": False, "first_name": "Mialotte"}
+
+    def say(text, ready):
+        telegram.sent.clear()
+        telegram.push(**{"from": mia}, chat={"id": mia["id"], "type": "private"}, text=text)
+        assert until(ready, 90), f"{text}: {telegram.sent}\n{agent.log()[-4000:]}"
+
+    for number in range(6):
+        say(
+            f"case:plain {number} " + "word " * 400,
+            lambda: any("Hello from" in text for text in telegram.sent),
+        )
+    say("/compress", lambda: any("ompress" in text for text in telegram.sent))
+    time.sleep(5)
+    print(telegram.sent)
+    say("case:plain afterwards", lambda: any("Hello from" in text for text in telegram.sent))
+    turns = [run for run in agent.runs(7) if run.root["name"] == "hermes"]
+    assert len(turns) == 7
+    assert len({run.root["correlation"]["thread_id"] for run in turns}) == 1
     telegram.close()
 
 

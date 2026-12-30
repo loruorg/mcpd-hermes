@@ -105,6 +105,7 @@ class Sender:
         """A try that began in this hurry has failed."""
         self._failures = 0
         self._next_try = 0.0
+        self._last = 0.0
         self._faults: set[str] = set()
 
     def submit(self, job: Callable[[], None]) -> None:
@@ -129,6 +130,12 @@ class Sender:
             while self._size > MAX_WAITING and len(self._waiting) > 1:
                 self._size -= len(self._waiting.popitem(last=False)[1])
 
+    def hasten(self) -> None:
+        """Send what waits now. The gateway of Hermes can exit right after a turn, without a word."""
+        with self._changed:
+            self._last = 0.0
+            self._changed.notify_all()
+
     def flush(self, limit: float) -> bool:
         """Wait until everything is sent, at most `limit` seconds. False when something still waits."""
         end = time.monotonic() + limit
@@ -152,7 +159,6 @@ class Sender:
             self._changed.notify_all()
 
     def _run(self) -> None:
-        since = time.monotonic()
         while True:
             with self._changed:
                 self._busy = False
@@ -161,7 +167,7 @@ class Sender:
                     if self._closed:
                         return
                     now = time.monotonic()
-                    due = max(self._next_try, 0.0 if self._urgent else since + INTERVAL)
+                    due = max(self._next_try, 0.0 if self._urgent else self._last + INTERVAL)
                     if self._waiting and now >= due:
                         break
                     self._changed.wait(due - now if self._waiting else None)
@@ -170,9 +176,9 @@ class Sender:
             if job is not None:
                 self._guard(job)
                 now = time.monotonic()
-                if self._jobs or now < max(self._next_try, since + INTERVAL):
+                if self._jobs or now < max(self._next_try, self._last + INTERVAL):
                     continue
-            since = time.monotonic()
+            self._last = time.monotonic()
             self._guard(self._send_waiting)
 
     def _guard(self, job: Callable[[], None]) -> None:

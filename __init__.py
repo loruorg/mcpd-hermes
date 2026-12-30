@@ -81,6 +81,10 @@ class Recording:
     def step(self, step: Step[E], event: E, scene: Scene) -> None:
         self._sender.submit(lambda: step(self._opened(), event, scene))
 
+    def ended(self, event: TurnEnded, scene: Scene) -> None:
+        self.step(Recorder.ended, event, scene)
+        self._sender.submit(self._sender.hasten)
+
     def flush(self) -> None:
         self._sender.flush(EXIT_LIMIT)
 
@@ -223,7 +227,10 @@ def replied(ctx: HookContext, event: TurnReply) -> None:
 
 @plugin.on(turn.end)
 def ended(ctx: HookContext, event: TurnEnded) -> None:
-    _record(ctx, Recorder.ended, event)
+    at = time.time()
+    recording = _recordings.get(ctx.services.profile)
+    if recording:
+        recording.ended(event, Scene(at))
 
 
 @plugin.on(session.close)
