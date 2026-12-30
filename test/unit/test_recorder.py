@@ -356,7 +356,15 @@ def test_the_check_command(mcpd):
         mcpd.status = 401
         bad = agent.host.run_command("mcpd check")
     assert (good.status, bad.status) == (0, 1)
+    assert "the project default, with prompts" in good.text
     assert "MCPD_API_KEY" in bad.text
+
+
+def test_the_check_command_with_a_key(mcpd):
+    with Hermes(mcpd.url, secrets={"MCPD_API_KEY": "key-1"}) as agent:
+        assert "the project of the key" in agent.host.run_command("mcpd check").text
+    with Hermes(mcpd.url, secrets={"MCPD_API_KEY": "key-1"}, project="shop") as agent:
+        assert "the project shop" in agent.host.run_command("mcpd check").text
 
 
 def test_hooks_return_at_once_when_mcpd_is_slow(hermes, mcpd):

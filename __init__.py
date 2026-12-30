@@ -250,5 +250,7 @@ def check(ctx: CliContext, args: Mapping[str, object]) -> CliResult:
     except (Refused, Unreachable) as error:
         return CliResult(f"Not ready: {error}.", 1)
     texts = "with" if settings.content else "without"
-    where = f"Turns go to the project {settings.project}, {texts} prompts and answers."
-    return CliResult(f"{settings.endpoint} answers. {where}", 0)
+    # A key of the hosted mcpd has a project of its own, which the plugin cannot see.
+    known = settings.project != "default" or not settings.api_key
+    where = f"the project {settings.project}" if known else "the project of the key"
+    return CliResult(f"{settings.endpoint} answers. Turns go to {where}, {texts} prompts and answers.", 0)
