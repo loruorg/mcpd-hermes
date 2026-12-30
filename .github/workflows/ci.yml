@@ -1,0 +1,65 @@
+name: CI
+on:
+  push:
+    branches: [main, dev]
+  pull_request:
+  # A new Hermes can change its plugin API.
+  schedule:
+    - cron: "41 5 * * 2"
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  HERMES_VERSION: v1.1.2
+jobs:
+  check:
+    name: Lint, types and unit tests on Python ${{ matrix.python }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      matrix:
+        python: ["3.11", "3.14"]
+    steps:
+      - uses: actions/checkout@v6
+      - uses: astral-sh/setup-uv@v7
+        with:
+          python-version: ${{ matrix.python }}
+      - run: uv venv && uv pip install -r test/requirements.txt
+      - run: test/get-sdk.sh "$HERMES_VERSION"
+      - run: uv run --no-project ruff check .
+      - run: uv run --no-project ruff format --check .
+      - name: Types
+        run: |
+          mkdir .pkg && ln -s .. .pkg/mcpd_hermes
+          MYPYPATH=.hermes:.pkg uv run --no-project mypy -p mcpd_hermes
+      - run: PYTHONPATH=.hermes uv run --no-project pytest -c test/pytest.ini test/unit
+  hermes:
+    name: The real Hermes
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    services:
+      mcpd:
+        image: ghcr.io/loruorg/mcpd
+        ports:
+          - 4317
+    env:
+      MCPD_TEST_ENDPOINT: http://127.0.0.1:${{ job.services.mcpd.ports['4317'] }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+      - uses: astral-sh/setup-uv@v7
+      - name: Install the newest stable Hermes
+        run: |
+          curl -fsSL https://hermesagent.com/install.sh -o "$RUNNER_TEMP/install.sh"
+          bash "$RUNNER_TEMP/install.sh" --skip-browser --skip-computer-use < /dev/null
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - run: hermes --version
+      - name: The checks of the plugin catalogue
+        run: |
+          hermes plugins manifest . --check
+          hermes plugins validate . --require-sdk --install-deps
+      - run: uv venv && uv pip install -r test/requirements.txt
+      - run: uv run --no-project pytest -c test/pytest.ini test/e2e -x -v --durations=0

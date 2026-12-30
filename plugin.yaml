@@ -1,0 +1,54 @@
+name: mcpd
+version: 0.1.0
+manifest_version: 2
+kind: standalone
+label: mcpd
+description: >-
+  Records each turn as a trace in mcpd: model calls, tool calls, sub-agents, prompts, tokens and cost.
+  mcpd is open source, on your own machine or hosted.
+author: mcpd
+license: Apache-2.0
+homepage: https://mcpd.sh/integrations/hermes-agent
+tags: [observability, tracing, tokens, cost, self-hosted]
+requires_hermes: ">=1.1.0"
+optional_env:
+  - name: MCPD_ENDPOINT
+    description: "Address of mcpd (default: http://localhost:4317)"
+  - name: MCPD_API_KEY
+    description: "Ingest key of the mcpd project. A local mcpd without keys needs none"
+    secret: true
+  - name: MCPD_PROJECT
+    description: "mcpd project (default: default)"
+  - name: MCPD_CAPTURE_PAYLOADS
+    description: "false leaves prompts, answers and tool data out"
+config_schema:
+  endpoint:
+    type: str
+    label: Endpoint
+    description: "Address of mcpd. Hosted: https://api.mcpd.sh. Default: http://localhost:4317"
+  api_key:
+    type: secret
+    env: MCPD_API_KEY
+    label: Ingest key
+    description: A local mcpd without keys needs none
+  project:
+    type: str
+    label: Project
+    description: "Default: default"
+  content:
+    type: bool
+    label: Record prompts, answers and tool data
+    description: "Off keeps times, tokens, cost, model names and tool names. Default: on"
+provides_hooks:
+  - api_request_error
+  - on_session_end
+  - on_session_finalize
+  - on_tool_start
+  - post_api_request
+  - post_auxiliary_call
+  - post_compaction
+  - post_llm_call
+  - post_tool_call
+  - pre_api_request
+  - pre_auxiliary_call
+  - subagent_start
