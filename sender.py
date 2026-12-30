@@ -77,7 +77,7 @@ def _judged(settings: Settings, error: urllib.error.HTTPError) -> Refused | Unre
     if error.code in (401, 403):
         return Refused(
             f"{settings.endpoint} refused the key ({error.code}). "
-            f"Set MCPD_API_KEY to an ingest key of the project {settings.project}"
+            "Set MCPD_API_KEY to an ingest key of your mcpd project"
         )
     try:
         message = str(json.loads(error.read(4_096))["message"])
