@@ -64,6 +64,19 @@ def test_a_turn_with_a_tool(hermes, mcpd):
     assert (tool["input"], tool["output"]) == ({"path": "a.txt"}, {"content": "hello"})
 
 
+def test_the_answer_has_the_shape_of_a_chat_message(hermes, mcpd):
+    function = {"name": "read_file", "arguments": "{}"}
+    call = {"id": "c1", "type": "function", "function": function}
+    with hermes() as agent:
+        extra = {"name": "read_file", "arguments": "{}"}
+        message = {"content": None, "tool_calls": [{**call, **extra}], "provider_data": {"x": 1}}
+        agent.answer(agent.request(1), assistant_message=message)
+        agent.answer(agent.request(2), assistant_message={"content": ""})
+        agent.end()
+    outputs = [span.get("output") for span in mcpd.named("model_call")]
+    assert outputs == [{"role": "assistant", "tool_calls": [call]}, None]
+
+
 def test_parallel_tools_and_failures(hermes, mcpd):
     with hermes() as agent:
         agent.answer(agent.request())

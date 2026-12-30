@@ -344,9 +344,8 @@ class Recorder:
             span["usage"] = usage
         if cost := _cost(event.cost):
             span["cost"] = cost
-        if isinstance(message, dict):
-            wanted = ("role", "content", "reasoning", "reasoning_content", "tool_calls")
-            self._output(span, mask.clean({key: message[key] for key in wanted if message.get(key)}))
+        if self._content and isinstance(message, dict):
+            self._output(span, mask.clean(_said(message)))
 
     # Tools and sub-agents
 
@@ -489,6 +488,19 @@ def _parsed(result: Any) -> Any:
         except (ValueError, RecursionError):
             return result
     return result
+
+
+def _said(message: dict[str, Any]) -> dict[str, Any]:
+    """The answer in the shape of a chat message, without the fields that Hermes keeps for itself."""
+    said = {key: message[key] for key in ("content", "reasoning", "reasoning_content") if message.get(key)}
+    calls = message.get("tool_calls")
+    if isinstance(calls, list) and calls:
+        wanted = ("id", "type", "function")
+        said["tool_calls"] = [
+            {key: call[key] for key in wanted if key in call} if isinstance(call, dict) else call
+            for call in calls
+        ]
+    return {"role": message.get("role") or "assistant", **said} if said else {}
 
 
 def _length(value: Any) -> int:
