@@ -1,6 +1,8 @@
 import json
+import os
 import time
 
+import pytest
 from conftest import call, until
 from stubs import Refusing, Telegram
 
@@ -148,6 +150,17 @@ def test_a_wrong_key(hermes):
     assert mcpd.keys == {"Bearer wrong-key-of-the-test"}
     assert "wrong-key-of-the-test" not in agent.log()
     mcpd.close()
+
+
+@pytest.mark.skipif("MCPD_TEST_LOCKED_ENDPOINT" not in os.environ, reason="needs an mcpd with an ingest key")
+def test_a_real_mcpd_with_a_key(hermes):
+    locked = {"MCPD_ENDPOINT": os.environ["MCPD_TEST_LOCKED_ENDPOINT"]}
+    agent = hermes(env={**locked, "MCPD_API_KEY": "wrong-key-of-the-test"})
+    refused = agent.run("mcpd", "check")
+    assert refused.returncode == 1
+    assert "refused the key" in refused.stdout + refused.stderr
+    agent.env["MCPD_API_KEY"] = "right-key-of-the-test"
+    assert "answers. Turns go to the project" in agent.cli("mcpd", "check")
 
 
 def test_the_settings_of_the_plugin(hermes):

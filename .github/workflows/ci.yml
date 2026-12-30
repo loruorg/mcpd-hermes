@@ -45,6 +45,12 @@ jobs:
         image: ghcr.io/loruorg/mcpd
         ports:
           - 4317
+      locked:
+        image: ghcr.io/loruorg/mcpd
+        env:
+          MCPD_INGEST_KEYS: right-key-of-the-test
+        ports:
+          - 4317
     steps:
       - uses: actions/checkout@v6
         with:
@@ -64,6 +70,7 @@ jobs:
       - run: uv run --no-project pytest -c test/pytest.ini test/e2e -v --durations=0
         env:
           MCPD_TEST_ENDPOINT: http://127.0.0.1:${{ job.services.mcpd.ports['4317'] }}
+          MCPD_TEST_LOCKED_ENDPOINT: http://127.0.0.1:${{ job.services.locked.ports['4317'] }}
           KEEP_RUNS: ${{ runner.temp }}/runs
       - uses: actions/upload-artifact@v6
         if: always()
